@@ -65,18 +65,3 @@ Companies whose ROA has been volatile are harder to predict, so the range is siz
 | 4530 | ± 10.1% | ± 10.1% (industry-wide; volatility not used) | 98.2% |
 
 In the app: the same inputs are computed from the company's latest reported fiscal year on Yahoo Finance (growth rates averaged over the available years, usually 4). Companies below $500M revenue get a warning. A manual-entry mode is available as a fallback.
-
-## Run the app
-
-Locally: `pip install -r requirements.txt` then `streamlit run app.py`.
-
-Streamlit Community Cloud: push this repo to GitHub, go to share.streamlit.io, choose **Create app**, pick the repo and branch, and set the main file to `app.py`.
-
-## Re-run training
-
-```
-pip install -r training/requirements-training.txt
-python training/train_2010.py      # likewise 2550, 3520, 4510, 4530
-```
-
-Then copy the new numbers from `training/results/model_<group>.json` into the `MODELS` dictionary in `app.py`.
