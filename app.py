@@ -555,3 +555,120 @@ Next-year ROA = {eq}
   volatile ROA have bigger misses; 1.2533 converts an average miss into a standard deviation. About 95% of
   companies land within 2 standard deviations of the forecast.
 """)
+
+
+# ---------------- Historical out-of-sample validation (GICS 3520) ----------------
+# Separate historical holdout model: does not alter the live FY2025-fit forecast above.
+if group == 3520:
+    st.subheader("4. Historical model validation · Industry 3520")
+    st.caption(
+        "Historical holdout: trained on FY2020–FY2023 targets and evaluated on "
+        "FY2024–FY2025 targets. This validation uses a separately trained model, "
+        "not the FY2025 cross-sectional coefficients used for the forecast above."
+    )
+
+    from pathlib import Path
+
+    validation_file = (
+        Path(__file__).resolve().parent
+        / "training" / "results" / "validation_3520_predictions.csv"
+    )
+    if validation_file.exists():
+        validation = pd.read_csv(validation_file)
+        required = {"target_year", "actual_roa", "predicted_roa", "prior_year_roa"}
+        if not required.issubset(validation.columns):
+            st.warning("The validation file is missing required prediction columns.")
+        else:
+            validation = validation.copy()
+            for col in required:
+                validation[col] = pd.to_numeric(validation[col], errors="coerce")
+            validation = validation.dropna(subset=list(required))
+            if validation.empty:
+                st.warning("No complete historical validation observations are available.")
+            else:
+                available_years = sorted(validation["target_year"].astype(int).unique().tolist())
+                chosen_years = st.multiselect(
+                    "Test target fiscal years",
+                    options=available_years,
+                    default=available_years,
+                    key="gics3520_validation_years",
+                )
+                subset = validation[validation["target_year"].isin(chosen_years)].copy()
+                if subset.empty:
+                    st.info("Choose at least one year to view validation results.")
+                else:
+                    def _validation_scores(actual, pred):
+                        errors = actual.to_numpy() - pred.to_numpy()
+                        mae = float(np.mean(np.abs(errors)))
+                        rmse = float(np.sqrt(np.mean(errors ** 2)))
+                        total = float(np.sum((actual - actual.mean()) ** 2))
+                        r2 = 1 - float(np.sum(errors ** 2)) / total if total > 0 else float("nan")
+                        return mae, rmse, r2
+
+                    model_mae, model_rmse, model_r2 = _validation_scores(
+                        subset["actual_roa"], subset["predicted_roa"]
+                    )
+                    baseline_mae, baseline_rmse, baseline_r2 = _validation_scores(
+                        subset["actual_roa"], subset["prior_year_roa"]
+                    )
+                    m1, m2, m3, m4 = st.columns(4)
+                    m1.metric("Test observations", f"{len(subset):,}")
+                    m2.metric("Test R²", f"{model_r2:.3f}")
+                    m3.metric("Model MAE", f"{model_mae:.2%}")
+                    m4.metric("Model RMSE", f"{model_rmse:.2%}")
+
+                    scatter = go.Figure()
+                    scatter.add_trace(go.Scatter(
+                        x=subset["actual_roa"], y=subset["predicted_roa"],
+                        mode="markers", name="Historical test predictions",
+                        marker=dict(color=BLUE, opacity=0.75, size=8),
+                        customdata=subset[["target_year"]].to_numpy(),
+                        hovertemplate="Actual: %{x:.1%}<br>Predicted: %{y:.1%}"
+                                      "<br>FY%{customdata[0]:.0f}<extra></extra>",
+                    ))
+                    all_values = pd.concat([subset["actual_roa"], subset["predicted_roa"]])
+                    xy_min, xy_max = float(all_values.min()), float(all_values.max())
+                    scatter.add_trace(go.Scatter(
+                        x=[xy_min, xy_max], y=[xy_min, xy_max],
+                        mode="lines", name="Perfect prediction",
+                        line=dict(color=GRAY, dash="dash"), hoverinfo="skip",
+                    ))
+                    scatter.update_layout(
+                        title="Predicted vs. actual ROA · historical test data",
+                        xaxis_title="Actual next-year ROA",
+                        yaxis_title="Predicted next-year ROA",
+                        xaxis_tickformat=".0%", yaxis_tickformat=".0%",
+                        height=440, plot_bgcolor="white",
+                    )
+                    st.plotly_chart(scatter, use_container_width=True)
+
+                    error_chart = go.Figure()
+                    error_chart.add_trace(go.Bar(
+                        name="Forward-selection regression", x=["MAE", "RMSE"],
+                        y=[100 * model_mae, 100 * model_rmse], marker_color=BLUE,
+                    ))
+                    error_chart.add_trace(go.Bar(
+                        name="Previous-year ROA benchmark", x=["MAE", "RMSE"],
+                        y=[100 * baseline_mae, 100 * baseline_rmse], marker_color=ORANGE,
+                    ))
+                    error_chart.update_layout(
+                        title="Test prediction errors: regression vs. naive benchmark",
+                        yaxis_title="ROA percentage points (lower is better)",
+                        barmode="group", height=340, plot_bgcolor="white",
+                    )
+                    st.plotly_chart(error_chart, use_container_width=True)
+                    st.caption(
+                        f"Benchmark: predict next-year ROA = prior-year ROA "
+                        f"(benchmark test R² = {baseline_r2:.3f}). "
+                        "The same companies may appear in training and test in different years. "
+                        "These results do not validate the app's quoted 95% forecast range."
+                    )
+                    with st.expander("Show historical test predictions"):
+                        cols = [c for c in ["tic", "target_year", "actual_roa", "predicted_roa",
+                                             "prior_year_roa", "error"] if c in subset.columns]
+                        st.dataframe(subset[cols], hide_index=True, use_container_width=True)
+    else:
+        st.info(
+            "Historical validation results are not included in this deployment. "
+            "Add training/results/validation_3520_predictions.csv to the repository."
+        )
