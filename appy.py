@@ -839,6 +839,57 @@ Next-year ROA = {eq}
                             plot_bgcolor="white",
                         )
                         st.plotly_chart(scatter, width="stretch")
+                        
+                        # Benchmark comparison chart
+                        error_chart = go.Figure()
+                        error_chart.add_trace(go.Bar(
+                            name="Forward-selection regression",
+                            x=["MAE", "RMSE"],
+                            y=[100 * model_mae, 100 * model_rmse],
+                            marker_color=BLUE,
+                        ))
+                        error_chart.add_trace(go.Bar(
+                            name="Previous-year ROA benchmark",
+                            x=["MAE", "RMSE"],
+                            y=[100 * baseline_mae, 100 * baseline_rmse],
+                            marker_color=ORANGE,
+                        ))
+                        error_chart.update_layout(
+                            title="Test prediction errors: regression vs. benchmark",
+                            yaxis_title="ROA percentage points (lower is better)",
+                            barmode="group",
+                            height=340,
+                            plot_bgcolor="white",
+                        )
+                        st.plotly_chart(error_chart, width="stretch")
+
+                        st.caption(
+                            f"Benchmark: next-year ROA = previous-year ROA "
+                            f"(benchmark test R² = {baseline_r2:.3f}). "
+                            "These results evaluate a separate historical model, "
+                            "not the live forecast's prediction interval."
+                        )
+
+                        # Historical predictions table
+                        with st.expander("Show historical test predictions"):
+                            cols = [
+                                c for c in [
+                                    "tic", "target_year", "actual_roa",
+                                    "predicted_roa", "prior_year_roa", "error"
+                                ] if c in subset.columns
+                            ]
+                            st.dataframe(
+                                subset[cols],
+                                hide_index=True,
+                                width="stretch",
+                            )
+
+        else:
+            st.info(
+                "Historical validation file not found. "
+                "Check training/results/validation_3520_predictions.csv."
+            )
+
 
 # ---------------- Tab 2: App Source Code ----------------
 with tab2:
