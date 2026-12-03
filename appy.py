@@ -481,7 +481,20 @@ with tab1:
             st.stop()
         company = meta.get("longName") or ticker
         yahoo_ind = meta.get("industry")
+
+        KNOWN_TICKERS = {
+            "CAT": 2010,
+            "HD": 2550,
+            "PFE": 3520,
+            "MSFT": 4510,
+            "TXN": 4530,
+        }
+
         guess = YAHOO_TO_GICS.get(yahoo_ind)
+
+        if guess is None:
+            guess = KNOWN_TICKERS.get(ticker)
+
         with c2:
             st.markdown(
                 f"**{company}** · Yahoo industry: {yahoo_ind or 'n/a'} · "
@@ -494,12 +507,11 @@ with tab1:
                 format_func=fmt_group,
                 key=f"grp_{ticker}",
             )
-        if guess not in group_options:
-            st.warning(
-                f'Yahoo lists {company} as "{yahoo_ind}", which isn\'t clearly in one of the five '
-                f"industry groups the models cover. Pick the closest group above; the forecast may be "
-                f"less reliable."
-            )
+        if guess is None:
+        st.info(
+            "Yahoo Finance could not automatically identify the company's "
+            "industry. Please verify the selected GICS industry group."
+        )
         st.markdown(
             "**Most recently reported annual financials (millions, from Yahoo Finance).** "
             "You can correct any cell; blank cells are skipped in the averages."
