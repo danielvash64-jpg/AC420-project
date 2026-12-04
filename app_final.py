@@ -9,7 +9,7 @@ import streamlit as st
 import yfinance as yf
 
 GITHUB_REPO_URL = "https://github.com/danielvash64-jpg/AC420-project"
-GITHUB_RAW_URL = "https://raw.githubusercontent.com/danielvash64-jpg/AC420-project/main/app.py"
+GITHUB_RAW_URL = "https://raw.githubusercontent.com/danielvash64-jpg/AC420-project/main/app_final.py"
 
 # ---------------------------------------------------------------------------
 # Final regression models (copied from training/results/model_<group>.json)
@@ -1050,13 +1050,6 @@ Next-year ROA = {eq}
 with tab2:
     st.subheader("Full Application Source Code")
     st.markdown(f"🔗 **GitHub Repository:** [{GITHUB_REPO_URL}]({GITHUB_REPO_URL})")
-
-    st.write("Below is the Python code powering this app (copied from our Github Repository)")
-    try:
-        copied_code, _ = load_source_from_github(GITHUB_RAW_URL, __file__)
-        st.code(copied_code, language="python", line_numbers=True)
-    except Exception as err:
-        st.error(f"Unable to display copied source code: {err}")
 
     st.write(
         "Below is the Python source code for this app, dynamically retrieved from the app's GitHub repository"
