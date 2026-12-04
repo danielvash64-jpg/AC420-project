@@ -563,7 +563,7 @@ with tab3:
     st.latex(r"\widehat{ROA}_{t+1}=\alpha+\sum_j\beta_j X_{j,t}")
     st.markdown("**Selected predictors by industry**")
     st.table(pd.DataFrame([{"Industry": fmt_group(g), "Model inputs": ", ".join(VARIABLE_LABELS[v] for v in m["variables"])} for g, m in MODELS.items()]))
-    st.markdown("**Forecast uncertainty:** The approximate 95% prediction range is forecast ± 2 × estimated residual standard deviation. The app uses historical ROA volatility to estimate company-specific uncertainty, or the industry-wide residual error when volatility is unavailable. This is not a confidence interval for the mean or a guaranteed outcome; actual coverage may differ.")
+    st.markdown("**Forecast uncertainty:** The approximate 95% prediction range is forecast ± 2 × estimated residual standard deviation. For GICS 2010, 2550, 3520 and 4510, the app uses historical ROA volatility to estimate company-specific uncertainty, or the industry-wide residual error when volatility is unavailable. For GICS 4530 (Semiconductors), the volatility slope is zero, so the range has a fixed half-width of approximately 10.1 percentage points. This is not a confidence interval for the mean or a guaranteed outcome; actual coverage may differ.")
     st.subheader("C. How to use the app")
     st.markdown("""
 1. Open **ROA Predictor** and choose a data source in the sidebar: Yahoo Finance or manual entry.
@@ -735,12 +735,14 @@ with tab1:
     st.subheader(f"2. Forecast ROA for FY{nx}")
     st.markdown(
         f"<div style='font-size:1.5rem; line-height:1.5; margin:0.25rem 0 0.75rem'>"
-        f"We forecast <b>{name}</b>'s FY{nx} ROA at <b>{res['yhat']:.1%}</b>, and we're 95% confident it will "
-        f"land between <b>{res['low']:.1%}</b> and <b>{res['high']:.1%}</b> "
+        f"We forecast <b>{name}</b>'s FY{nx} ROA at <b>{res['yhat']:.1%}</b>, with an approximate 95% prediction range "
+        f"from <b>{res['low']:.1%}</b> and <b>{res['high']:.1%}</b> "
         f"(<b>± {res['margin']:.1%}</b>).</div>",
         unsafe_allow_html=True,
     )
-    if pd.notna(vol):
+    if model["vol_b"] == 0:
+        st.caption(f"Approximate 95% range = forecast ± 2 × s. The volatility slope is zero, so the half-width is fixed at approximately {res['margin'] * 100:.1f} percentage points, regardless of ROA volatility.")
+    elif pd.notna(vol):
         st.caption(
             f"95% range = forecast ± 2 × s. For this company s = {res['s']:.1%}, based on its ROA volatility of "
             f"{raw_vol:.1%} over FY{int(years_used.min())}–FY{base_year} (steadier companies get narrower ranges). "
@@ -890,12 +892,15 @@ Next-year ROA = {eq}
 - R² = {model['r2']:.3f}, adjusted R² = {model['adj_r2']:.3f}, n = {model['n_obs']} companies.
 - For a forecast, the app uses the company's FY{base_year} ratios (growth rates averaged over its latest
   reported years) and predicts FY{nx}.
-- **95% range** = forecast ± 2 × s, with a company-specific s = 1.2533 × ({model['vol_a']:.4f} +
-  {model['vol_b']:.4f} × ROA volatility). The second regression in training showed that companies with more
-  volatile ROA have bigger misses; 1.2533 converts an average miss into a standard deviation. About 95% of
-  companies land within 2 standard deviations of the forecast.
+- **Approximate 95% range** = forecast ± 2 × s. Actual coverage is not guaranteed.
+
 """
         )
+
+        if model["vol_b"] == 0:
+            st.markdown("For this industry, the fitted volatility slope is zero. The prediction range has a fixed half-width of approximately 10.1 percentage points, independent of company ROA volatility.")
+        else:
+            st.markdown(f"When ROA volatility is available, s = 1.2533 × ({model['vol_a']:.4f} + {model['vol_b']:.4f} × ROA volatility), subject to a minimum estimated absolute miss of 0.002. The positive fitted slope gives more volatile companies wider ranges. When volatility is unavailable, the industry-wide residual standard error is used.")
 
     # ---------------- Historical out-of-sample validation (all supported GICS groups) ----------------
     # Separate historical holdout model: does not alter the live FY2025-fit forecast above.
